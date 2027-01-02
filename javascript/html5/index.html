@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>High-D for JavaScript</title>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            font-family: system-ui, sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            padding: 8px 12px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        label {
+            font-size: 14px;
+        }
+
+        /* Each view fills the element it is rendered into */
+        #scatterPlot, #parallelCoordinates {
+            flex: 1;
+            position: relative;
+            user-select: none;
+        }
+    </style>
+    <!-- Where the browser finds the library, and React, Material UI and Emotion, which it uses internally -->
+    <script type="importmap">
+        {
+          "imports": {
+            "@macrofocus/highd": "https://cdn.jsdelivr.net/npm/@macrofocus/highd@2027.1.0/macrofocus-highd.mjs",
+            "react": "https://esm.sh/react@19.3.1",
+            "react/jsx-runtime": "https://esm.sh/react@19.3.1/jsx-runtime",
+            "react-dom": "https://esm.sh/react-dom@19.3.1?external=react",
+            "react-dom/client": "https://esm.sh/react-dom@19.3.1/client?external=react",
+            "@mui/material/Box": "https://esm.sh/@mui/material@9.6.0/Box?external=react,react-dom",
+            "@mui/material/Button": "https://esm.sh/@mui/material@9.6.0/Button?external=react,react-dom",
+            "@mui/material/Stack": "https://esm.sh/@mui/material@9.6.0/Stack?external=react,react-dom",
+            "@mui/x-data-grid": "https://esm.sh/@mui/x-data-grid@9.19.0?external=react,react-dom",
+            "@emotion/css": "https://esm.sh/@emotion/css@11.13.5"
+          }
+        }
+    </script>
+</head>
+<body>
+<header>
+    <label>Color
+        <select id="color">
+            <option selected>Sector</option>
+            <option>Continent</option>
+            <option>Market Value</option>
+            <option>Revenue</option>
+            <option>Profits</option>
+            <option>Assets</option>
+        </select>
+    </label>
+    <label>X
+        <select id="x"></select>
+    </label>
+    <label>Y
+        <select id="y"></select>
+    </label>
+    <label>Lines
+        <select id="geometry">
+            <option>Polylines</option>
+            <option selected>Polycurves</option>
+            <option>Steps</option>
+        </select>
+    </label>
+</header>
+<div id="scatterPlot"></div>
+<div id="parallelCoordinates"></div>
+
+<script type="module">
+    import * as highd from '@macrofocus/highd';
+
+    // The licence of the library (an app key from the App keys section of the account on high-d.com); without one, the
+    // views are marked
+    // highd.setHighDLicense("MFL1.eyJ...");
+
+    // The data: one row per company of the Forbes Global 2000 (2021)
+    const json = await (await fetch('Forbes Global 2000 - 2021.json')).text();
+    const dataFrame = highd.JsonDataFrame.fromString(json);
+
+    // The visual: the state of the rows that the views share (probing, selection, filter and colors)
+    const visual = new highd.JsVisual(dataFrame);
+
+    // Color: the rows colored by their sector
+    visual.colorColumn = "Sector";
+
+    // Scatter plot: the revenue (x) against the profits (y), the size of the markers by the assets
+    const scatterPlotModel = new highd.JsScatterPlotModel(visual);
+    scatterPlotModel.setXColumn("Revenue");
+    scatterPlotModel.setYColumn("Profits");
+    scatterPlotModel.setSizeColumn("Assets");
+
+    // Parallel coordinates: an axis per column, a line per row; dragging the ends of an axis filters the rows
+    const parallelCoordinatesModel = new highd.JsParallelCoordinatesModel(visual);
+
+    // Renders the views into the elements of id "scatterPlot" and "parallelCoordinates"
+    new highd.JsScatterPlot("scatterPlot", scatterPlotModel);
+    const parallelCoordinates = new highd.JsParallelCoordinates("parallelCoordinates", parallelCoordinatesModel);
+    parallelCoordinates.geometry = "Polycurves";
+
+    // The menus change the visual, the model of the scatter plot and the parallel coordinates, which the views follow
+    const menu = (id, options, selected, onChange) => {
+        const select = document.getElementById(id);
+        for (const option of options) {
+            select.add(new Option(option, option, false, option === selected));
+        }
+        select.addEventListener("change", e => onChange(e.target.value));
+    };
+    menu("color", [], null, value => visual.colorColumn = value);
+    menu("x", scatterPlotModel.numericalColumns, "Revenue", value => scatterPlotModel.setXColumn(value));
+    menu("y", scatterPlotModel.numericalColumns, "Profits", value => scatterPlotModel.setYColumn(value));
+    menu("geometry", [], null, value => parallelCoordinates.geometry = value);
+</script>
+</body>
+</html>
